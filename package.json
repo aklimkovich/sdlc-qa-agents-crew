@@ -1,0 +1,19 @@
+{
+  "name": "sdlc-qa-agents-crew",
+  "version": "1.0.0",
+  "private": true,
+  "description": "QA automation boilerplate (Playwright UI + API, k6 performance) driven by the QA agent pipeline in .github/agents.",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "test:headed": "playwright test --headed",
+    "test:e2e": "playwright test tests/e2e",
+    "test:api": "playwright test tests/api",
+    "test:report": "playwright show-report",
+    "perf:smoke": "k6 run performance/k6/scripts/demo-smoke.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "latest",
+    "typescript": "latest"
+  }
+}
