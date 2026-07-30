@@ -10,10 +10,13 @@
     "test:e2e": "playwright test tests/e2e",
     "test:api": "playwright test tests/api",
     "test:report": "playwright show-report",
+    "test:smoke": "playwright test --grep @smoke",
+    "select-tests": "node scripts/select-tests.mjs",
     "perf:smoke": "k6 run performance/k6/scripts/demo-smoke.js"
   },
   "devDependencies": {
     "@playwright/test": "latest",
+    "@types/node": "latest",
     "typescript": "latest"
   }
 }

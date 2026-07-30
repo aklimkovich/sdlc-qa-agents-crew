@@ -1,7 +1,7 @@
 ---
 description: Kick off an Automation Test Planner pass with a well-structured example input.
 name: plan-automation
-argument-hint: [test cases + checklist text]
+argument-hint: test cases + checklist text
 agent: Automation Test Planner
 ---
 

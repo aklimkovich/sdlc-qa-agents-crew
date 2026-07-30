@@ -1,7 +1,7 @@
 ---
 description: Kick off a QA Lead review pass with a well-structured example input.
 name: review-qa
-argument-hint: [test cases + all implemented test code]
+argument-hint: test cases + all implemented test code
 agent: QA Lead
 ---
 

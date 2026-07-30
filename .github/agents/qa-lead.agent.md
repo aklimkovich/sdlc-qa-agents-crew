@@ -1,7 +1,7 @@
 ---
 name: QA Lead
 description: Review the test case design and all implemented automation — UI, API, and performance — for quality and standards compliance before it goes to Test Ops. Use after test implementation is complete.
-tools: ['search/codebase', 'runCommands']
+tools: ['search/codebase', 'execute/runInTerminal', 'execute/getTerminalOutput']
 model: ['Claude Sonnet 4.5 (copilot)', 'GPT-5.2 (copilot)']
 handoffs:
   - label: "✅ Send to Test Ops"
@@ -51,7 +51,7 @@ A healed test is not pre-approved because it passes. Give it the same scrutiny a
 - [ ] AAA structure per test, no interleaving
 - [ ] DRY — no duplicated setup that belongs in a fixture
 - [ ] POM used correctly — no assertions inside Page Objects
-- [ ] All tests pass in the latest run (re-run via `runCommands` if the last run is stale)
+- [ ] All tests pass in the latest run (re-run via `execute/runInTerminal` if the last run is stale)
 - [ ] Test names describe the user action/outcome, not implementation detail
 
 ## Review Checklist — API Implementation (from API Test Developer, if present)

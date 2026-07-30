@@ -1,7 +1,7 @@
 ---
 description: Kick off Test Healer with a well-structured example input for a failing or flaky UI test.
 name: heal-test
-argument-hint: [failing test name/path + failure summary]
+argument-hint: failing test name/path + failure summary
 agent: Test Healer
 ---
 

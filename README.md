@@ -1,6 +1,6 @@
 # SDLC QA Agents Crew — Boilerplate Repository
 
-A reusable repo template for test engineering with GitHub Copilot in VS Code. It pairs a 10-agent pipeline (`.github/agents`) with the folders each stage of that pipeline actually reads from and writes to, so a feature's full paper trail — original ask, analysis, test design, automation plan, implemented tests, review, run history — lives in one versioned place instead of scattered across tickets, docs, and someone's local branch.
+A reusable repo template for test engineering with GitHub Copilot in VS Code. It pairs an 11-agent pipeline (`.github/agents`) with the folders each stage of that pipeline actually reads from and writes to, so a feature's full paper trail — original ask, analysis, test design, automation plan, implemented tests, review, run history — lives in one versioned place instead of scattered across tickets, docs, and someone's local branch. A GitHub Actions workflow (`.github/workflows/qa-smart-ci.yml.example` — inert until you drop the `.example` suffix, see "CI/CD integration") runs automatically on every push once activated, picking which tests to run based on what actually changed instead of always running everything.
 
 Verified against the current official docs: [Custom agents](https://code.visualstudio.com/docs/agent-customization/custom-agents), [Agent Skills](https://code.visualstudio.com/docs/agent-customization/agent-skills), [Prompt files](https://code.visualstudio.com/docs/agent-customization/prompt-files), [Subagents](https://code.visualstudio.com/docs/agents/subagents).
 
@@ -59,8 +59,9 @@ Each arrow is a **handoff button**, not automatic delegation — a human looks a
 | 5d | Test Healer | `/heal-test` | a failing/flaky UI test (from Test Ops or on demand) | patched test in `tests/e2e/` (or: unhealed + handoff) | `self-healing-tests`, `playwright-standards` |
 | 6 | QA Lead | `/review-qa` | test cases + all implemented test code, including healed patches | quality report (in-chat / PR comment) | `test-design-techniques`, `automation-coding-standards` |
 | 7 | Test Ops | `/run-test-ops` | test runs + `test-history.jsonl` | run summary + updated `test-history.jsonl` | `test-analysis`, `test-reporting` |
+| 8 | CI Test Selector | `/select-tests` | a diff + `selection.json` from CI, or on demand | reviewed selection, mapping-rule updates | `test-impact-analysis` |
 
-Row 0 isn't an agent — it's a reminder that the original requirement is written by whoever raises it (PM/BA/stakeholder), directly into `docs/requirements/business/`. Everything from row 1 onward is agent-produced.
+Row 0 isn't an agent — it's a reminder that the original requirement is written by whoever raises it (PM/BA/stakeholder), directly into `docs/requirements/business/`. Everything from row 1 onward is agent-produced. Row 8 is the odd one out: it's not chat-invoked by default — it's backed by a script that runs automatically on every push (see *CI/CD integration* below) and only pulled into chat when a human wants to review or override what it decided.
 
 Each slash command's frontmatter pins `agent: <name>`, so typing it switches you to the right agent automatically — see `.github/prompts/*.prompt.md`. Each one also carries a fill-in-the-blanks template plus a worked example (using `${input:...}` placeholders VS Code prompts you for).
 
@@ -69,9 +70,13 @@ Each slash command's frontmatter pins `agent: <name>`, so typing it switches you
 ```
 sdlc-qa-agents-crew/
 ├── .github/
-│   ├── agents/                        10 custom agents — the pipeline itself
-│   ├── skills/                        11 skills — standards each agent follows (ISTQB, Playwright, k6, AAA/DRY/SOLID, self-healing, acceptance criteria, Gherkin...)
-│   └── prompts/                       10 slash-command starters, one per agent
+│   ├── agents/                        11 custom agents — the pipeline itself
+│   ├── skills/                        12 skills — standards each agent follows (ISTQB, Playwright, k6, AAA/DRY/SOLID, self-healing, acceptance criteria, Gherkin, test impact analysis...)
+│   ├── prompts/                       11 slash-command starters, one per agent
+│   └── workflows/
+│       └── qa-smart-ci.yml.example    inert by default — rename to .yml to activate, see "CI/CD integration"
+├── scripts/
+│   └── select-tests.mjs               the deterministic test-selection logic the workflow calls
 ├── docs/
 │   ├── requirements/
 │   │   ├── business/                  original requirements as received — DEMO-001 included
@@ -102,7 +107,7 @@ sdlc-qa-agents-crew/
 
 1. Copy this repo into your project (or use it as a template).
 2. Open it in VS Code with GitHub Copilot Chat.
-3. Gear icon → Agents/Skills/Prompts tabs in the Agent Customizations editor — confirm all 10 agents, 11 skills, and 10 prompts loaded with no errors.
+3. Gear icon → Agents/Skills/Prompts tabs in the Agent Customizations editor — confirm all 11 agents, 12 skills, and 11 prompts loaded with no errors.
 4. Write your first real requirement into `docs/requirements/business/`, then run `/review-requirement`.
 
 That's it — no Node, no Playwright, no k6 required for this path.
@@ -194,7 +199,7 @@ UI tests break for two very different reasons: the feature actually changed (a r
 npx playwright init-agents --loop=vscode
 ```
 
-This generates Playwright's own Planner/Generator/Healer agent definitions, which inspect the current UI via accessibility-tree snapshots to find a working locator — Test Healer uses this for the raw diagnosis-and-patch mechanics when it's available. Requires VS Code 1.105+ (October 2025). Regenerate this command whenever you upgrade Playwright, since the tool definitions are version-specific. This step is optional — Test Healer works without it, just doing the diagnosis itself via `runCommands` instead.
+This generates Playwright's own Planner/Generator/Healer agent definitions, which inspect the current UI via accessibility-tree snapshots to find a working locator — Test Healer uses this for the raw diagnosis-and-patch mechanics when it's available. Requires VS Code 1.105+ (October 2025). Regenerate this command whenever you upgrade Playwright, since the tool definitions are version-specific. This step is optional — Test Healer works without it, just doing the diagnosis itself via `execute/runInTerminal` instead.
 
 ### 2. Try it
 
@@ -243,6 +248,30 @@ This runs 1 virtual user for 10 seconds against the Playwright docs homepage and
 
 Don't write one until a requirement actually has a measurable NFR (response time, throughput, concurrency) captured in `docs/requirements/analysis/<REQ-ID>-analysis.md` — see the System Analyst agent and the `k6-performance-testing` skill; "should be fast" doesn't count. Then use `/implement-performance-tests`, and get environment approval before running anything beyond a smoke pass. The Performance Test Engineer and Test Ops agents both enforce this in their rules, but it's worth knowing why by hand: an unapproved load test against a shared environment can cause a real outage, not just a bad test result.
 
+## CI/CD integration
+
+Every other agent in this repo is chat-invoked — a human clicks a handoff or types a slash command. This one is different on purpose: once activated, it's triggered automatically by `.github/workflows/qa-smart-ci.yml` on every push and pull request, which is a different execution model from an interactive VS Code chat session, so it's built differently too.
+
+**The design, and why it's split this way:**
+
+- **The mechanical part is a deterministic script** (`scripts/select-tests.mjs`), not an LLM call. On every push it diffs the changed files against the rules in the `test-impact-analysis` skill and decides: run the full suite, run a specific set of tests, run just the smoke suite, or run nothing. No AI involved in the common case — selection stays fast, free, and reproducible, which matters for something that gates every push. This is the same approach tools like Nx's affected-graph or Turborepo use.
+- **The judgment part is the CI Test Selector agent** (`/select-tests`), for the two things a script can't do well: deciding whether an ambiguous shared-file change needs broader coverage than the blunt "shared file → full suite" fallback, and catching when a changed business rule has *no* test case at all — a real coverage gap, which it hands off to Test Case Designer rather than letting slide.
+
+**Why it's not "the agent decides everything, live, on every push":** an LLM call in a gate that runs on every single push adds cost, latency, and non-determinism to something you generally want reproducible — the same diff should produce the same selection every time. The agent is there for the cases the script flags as `low-confidence`, or when you want a second opinion before pushing, not as a replacement for the deterministic path.
+
+### Setup
+
+1. The workflow ships as `.github/workflows/qa-smart-ci.yml.example` — deliberately inert. GitHub Actions only auto-discovers `*.yml`/`*.yaml` files directly under `.github/workflows/`, so this `.example` suffix means it can never trigger on this boilerplate repo itself, no matter how many branches or PRs you push here. **To activate it on a real project**, drop the `.example` suffix (`git mv .github/workflows/qa-smart-ci.yml.example .github/workflows/qa-smart-ci.yml`) and push — no other setup required for the deterministic part.
+2. **Before relying on it for a real project**, open `scripts/select-tests.mjs` and fill in `APP_SOURCE_GLOBS` (currently empty) with your application's source paths. Out of the box, this boilerplate's own tests target the public Playwright docs site, not application code in this repo, so there's no real "app changed" signal for the script to react to yet — see the comment block at the top of the script.
+3. Tests that should always run as the safety net get the `@smoke` tag (the shipped example, `TC-DEMO-001-01`, already has one) — see `npm run test:smoke`.
+4. `actions/setup-node@v4`'s `cache: npm` step requires a committed `package-lock.json` (run `npm install` once and commit the lock file before activating).
+
+### What's verified and what isn't
+
+The selection script's logic **was** tested end to end against real throwaway git repos during this build — direct test-file changes, fixture changes (full-suite trigger), docs-only changes (no run), an unmapped app change with no globs configured (low-confidence → smoke fallback), and the first-commit edge case (no diff base → falls back to full suite rather than crashing). All four decision paths and the edge case produced the expected `mode`/exit code.
+
+What's **not** verified: actual execution inside GitHub Actions (this sandbox can't run a real workflow), and — deliberately — any headless/non-interactive invocation of a custom agent from within the CI job itself. GitHub's Copilot CLI docs confirm it reads custom agents from `.github/agents`, but at the time of this build I couldn't find documented flags for running one non-interactively from a script (only the interactive `/agent` command is documented). Rather than guess at a command that might not exist, the workflow only runs the deterministic script; use `/select-tests` in chat (or the CLI's interactive mode) for the review step. If a documented headless invocation exists by the time you're reading this, that's the natural next upgrade — swap a workflow step for it.
+
 ## Traceability conventions
 
 - Requirement IDs: `REQ-<number>` (or your own ticket ID — `DEMO-001` in the shipped example).
@@ -253,3 +282,9 @@ Don't write one until a requirement actually has a measurable NFR (response time
 ## Optional: fully automated variant
 
 VS Code also supports a **coordinator + subagent** pattern where one orchestrator agent calls the others automatically via the `agent` tool, no manual handoff clicks. It's built and ready in [`optional-coordinator/qa-pipeline-coordinator.agent.md`](./optional-coordinator/qa-pipeline-coordinator.agent.md) — **not** copied into `.github/agents/` yet, so it won't show up or run until you move it there yourself for a demo. It fans out to all three developer lanes, routes UI selector/timing failures through Test Healer before Automation Test Developer, includes retry caps and escalation rules so it doesn't loop forever if a stage keeps failing, and refuses to auto-run a real (non-smoke) performance test without environment approval.
+
+## A note on verification
+
+Every file in this boilerplate was written and syntax-checked, but the environment I built it in has no network access to the npm or k6 registries, so I could not actually run `npm install`, `npx playwright test`, or `k6 run` here myself. Before you rely on this as your team's starting point, run the "Run the example test" and "Run the example smoke script" steps above on your own machine — that's the real check, and both together take under two minutes.
+
+Source: [VS Code — Custom agents, Handoffs & Subagents](https://code.visualstudio.com/docs/agent-customization/custom-agents), [Prompt files](https://code.visualstudio.com/docs/agent-customization/prompt-files), [GitHub Copilot CLI custom agents](https://github.blog/ai-and-ml/github-copilot/from-one-off-prompts-to-workflows-how-to-use-custom-agents-in-github-copilot-cli/)

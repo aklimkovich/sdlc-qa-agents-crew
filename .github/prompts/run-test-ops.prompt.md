@@ -1,7 +1,7 @@
 ---
 description: Kick off a Test Ops run with a well-structured example input.
 name: run-test-ops
-argument-hint: [scope: which suites to run]
+argument-hint: "scope: which suites to run"
 agent: Test Ops
 ---
 

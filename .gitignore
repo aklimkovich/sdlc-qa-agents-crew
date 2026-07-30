@@ -4,6 +4,7 @@ playwright-report/
 blob-report/
 playwright/.cache/
 performance/k6/results/
+selection.json
 .env
 *.log
 .DS_Store

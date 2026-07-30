@@ -1,0 +1,82 @@
+name: Smart QA CI
+
+# Runs a deterministic, diff-based test selection (scripts/select-tests.mjs)
+# instead of always running the full suite. See the test-impact-analysis
+# skill and the README's "CI/CD integration" section for the design.
+#
+# Deliberately does NOT run performance (k6) tests here — those need explicit
+# environment approval per the Performance Test Engineer agent's rules, so
+# they stay a separate, manually or schedule-triggered workflow, not
+# something that fires on every push.
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  select-and-run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history — the diff-based selection needs something to compare against
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Select tests based on the diff
+        id: selection
+        env:
+          DIFF_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          DIFF_HEAD: ${{ github.sha }}
+        run: |
+          node scripts/select-tests.mjs | tee selection.json
+          echo "mode=$(node -e "console.log(JSON.parse(require('fs').readFileSync('selection.json')).mode)")" >> "$GITHUB_OUTPUT"
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+        # Chromium only, to keep CI fast — add firefox/webkit back here for
+        # release branches or a nightly full-browser-matrix run if you want one.
+
+      - name: Run full suite
+        if: steps.selection.outputs.mode == 'full'
+        run: npx playwright test
+
+      - name: Run smoke suite (low-confidence selection)
+        if: steps.selection.outputs.mode == 'low-confidence'
+        run: npx playwright test --grep @smoke
+
+      - name: Run selected tests
+        if: steps.selection.outputs.mode == 'selected'
+        run: |
+          FILES=$(node -e "console.log(JSON.parse(require('fs').readFileSync('selection.json')).files.join(' '))")
+          npx playwright test $FILES
+
+      - name: No tests needed
+        if: steps.selection.outputs.mode == 'none'
+        run: echo "No test-relevant files changed — skipping the run."
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+
+      - name: Upload selection rationale
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-selection
+          path: selection.json
+          retention-days: 14

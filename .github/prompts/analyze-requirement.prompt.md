@@ -1,7 +1,7 @@
 ---
 description: Kick off a System Analyst pass with a well-structured example input.
 name: analyze-requirement
-argument-hint: [approved requirement text]
+argument-hint: approved requirement text
 agent: System Analyst
 ---
 

@@ -1,7 +1,7 @@
 ---
 description: Kick off API Test Developer with a well-structured example input.
 name: implement-api-tests
-argument-hint: [automation plan text, API candidates]
+argument-hint: automation plan text, API candidates
 agent: API Test Developer
 ---
 

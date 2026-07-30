@@ -11,9 +11,13 @@ import { HomePage } from '../pages/HomePage';
  * This targets the public Playwright docs site so it runs green with zero setup
  * beyond `npx playwright install`. Replace it with your own app once you're ready —
  * see the README's "Your first real feature" section.
+ *
+ * Tagged @smoke — this is the fast, always-run safety-net suite the
+ * qa-smart-ci workflow falls back to when the diff-based test selection has
+ * low confidence in what else to run. See the test-impact-analysis skill.
  */
 test.describe('Playwright homepage — Get started flow', () => {
-  test('TC-DEMO-001-01: visitor can reach the Installation guide from the homepage', async ({ page }) => {
+  test('TC-DEMO-001-01: visitor can reach the Installation guide from the homepage', { tag: '@smoke' }, async ({ page }) => {
     const homePage = new HomePage(page);
 
     await test.step('Navigate to the Playwright homepage', async () => {
