@@ -1,7 +1,7 @@
 ---
 description: Kick off a Test Case Designer pass with a well-structured example input.
 name: design-test-cases
-argument-hint: [functional analysis text]
+argument-hint: functional analysis text
 agent: Test Case Designer
 ---
 

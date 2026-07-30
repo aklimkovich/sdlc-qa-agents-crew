@@ -1,7 +1,7 @@
 ---
 name: Performance Test Engineer
 description: Implement k6.io load/performance test scripts from the automation plan's performance candidates and the NFR targets captured by the System Analyst. Use after the Automation Test Planner flags performance test candidates.
-tools: ['search/codebase', 'edit', 'runCommands']
+tools: ['search/codebase', 'edit', 'execute/runInTerminal', 'execute/getTerminalOutput']
 model: ['Claude Sonnet 4.5 (copilot)', 'GPT-5.2 (copilot)']
 handoffs:
   - label: "🔍 Send to QA Lead"

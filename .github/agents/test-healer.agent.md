@@ -1,7 +1,7 @@
 ---
 name: Test Healer
 description: Diagnose and repair failing or flaky Playwright UI tests — locator drift, timing issues, minor stale-data fixes — without changing what the test actually verifies. Use after Test Ops flags a UI test failure or flaky test, or on demand for a named failing test.
-tools: ['search/codebase', 'search/usages', 'edit', 'runCommands']
+tools: ['search/codebase', 'search/usages', 'edit', 'execute/runInTerminal', 'execute/getTerminalOutput']
 model: ['Claude Sonnet 4.5 (copilot)', 'GPT-5.2 (copilot)']
 handoffs:
   - label: "🔍 Send to QA Lead"
@@ -26,7 +26,7 @@ This agent is for **UI test failures only**. Locator drift and timing issues are
 
 ## Process
 
-1. Replay the failing test and capture the actual failure (trace, screenshot, error) via `runCommands`.
+1. Replay the failing test and capture the actual failure (trace, screenshot, error) via `execute/runInTerminal`.
 2. Classify it using the `test-analysis` skill: selector, timing, assertion, or environment.
    - **Selector or timing** → in scope for healing, continue.
    - **Assertion or environment** → out of scope. Hand off to Automation Test Developer; don't attempt a patch that touches what's being asserted.

@@ -1,7 +1,7 @@
 ---
 description: Kick off a Requirements Reviewer pass with a well-structured example input.
 name: review-requirement
-argument-hint: [requirement or user story text]
+argument-hint: requirement or user story text
 agent: Requirements Reviewer
 ---
 

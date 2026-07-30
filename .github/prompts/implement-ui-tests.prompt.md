@@ -1,7 +1,7 @@
 ---
 description: Kick off Automation Test Developer (UI) with a well-structured example input.
 name: implement-ui-tests
-argument-hint: [automation plan text, UI candidates]
+argument-hint: automation plan text, UI candidates
 agent: Automation Test Developer
 ---
 

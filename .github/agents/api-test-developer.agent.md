@@ -1,7 +1,7 @@
 ---
 name: API Test Developer
 description: Implement API-level test scripts using Playwright's request (APIRequestContext) capabilities from the automation plan's API candidates. Use after the Automation Test Planner flags API-level test candidates.
-tools: ['search/codebase', 'search/usages', 'edit', 'runCommands']
+tools: ['search/codebase', 'search/usages', 'edit', 'execute/runInTerminal', 'execute/getTerminalOutput']
 model: ['Claude Sonnet 4.5 (copilot)', 'GPT-5.2 (copilot)']
 handoffs:
   - label: "🔍 Send to QA Lead"

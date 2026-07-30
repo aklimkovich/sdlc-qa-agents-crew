@@ -1,7 +1,7 @@
 ---
 description: Kick off Performance Test Engineer with a well-structured example input.
 name: implement-performance-tests
-argument-hint: [automation plan text, performance candidates + NFR]
+argument-hint: automation plan text, performance candidates + NFR
 agent: Performance Test Engineer
 ---
 
