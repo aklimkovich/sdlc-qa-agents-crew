@@ -1,8 +1,8 @@
 # SDLC QA Agents Crew — Boilerplate Repository
 
-A reusable repo template for test engineering with GitHub Copilot in VS Code. It pairs an 11-agent pipeline (`.github/agents`) with the folders each stage of that pipeline actually reads from and writes to, so a feature's full paper trail — original ask, analysis, test design, automation plan, implemented tests, review, run history — lives in one versioned place instead of scattered across tickets, docs, and someone's local branch. A GitHub Actions workflow (`.github/workflows/qa-smart-ci.yml.example` — inert until you drop the `.example` suffix, see "CI/CD integration") runs automatically on every push once activated, picking which tests to run based on what actually changed instead of always running everything.
+A reusable repo template for test engineering, built twice over: once for **GitHub Copilot in VS Code** (`.github/`) and once for **Claude Code** (`.claude/`) — same 11-agent pipeline, same skills, same docs/tests/performance folders underneath, so a project can use whichever tool (or both) it actually needs instead of being locked into one. It pairs the agent pipeline with the folders each stage actually reads from and writes to, so a feature's full paper trail — original ask, analysis, test design, automation plan, implemented tests, review, run history — lives in one versioned place instead of scattered across tickets, docs, and someone's local branch. A GitHub Actions workflow runs automatically on every push once activated, picking which tests to run based on what actually changed instead of always running everything; the Claude Code variant additionally wires a real subagent into that workflow for low-confidence diffs (see "Using this with Claude Code").
 
-Verified against the current official docs: [Custom agents](https://code.visualstudio.com/docs/agent-customization/custom-agents), [Agent Skills](https://code.visualstudio.com/docs/agent-customization/agent-skills), [Prompt files](https://code.visualstudio.com/docs/agent-customization/prompt-files), [Subagents](https://code.visualstudio.com/docs/agents/subagents).
+Verified against the current official docs: [Custom agents](https://code.visualstudio.com/docs/agent-customization/custom-agents), [Agent Skills](https://code.visualstudio.com/docs/agent-customization/agent-skills), [Prompt files](https://code.visualstudio.com/docs/agent-customization/prompt-files), [Subagents](https://code.visualstudio.com/docs/agents/subagents), [Claude Code subagents](https://docs.claude.com/en/docs/claude-code/sub-agents), [Claude Code slash commands](https://docs.claude.com/en/docs/claude-code/slash-commands), [claude-code-action](https://github.com/anthropics/claude-code-action).
 
 ## Concept
 
@@ -69,14 +69,18 @@ Each slash command's frontmatter pins `agent: <name>`, so typing it switches you
 
 ```
 sdlc-qa-agents-crew/
-├── .github/
+├── .github/                           GitHub Copilot version of the pipeline
 │   ├── agents/                        11 custom agents — the pipeline itself
 │   ├── skills/                        12 skills — standards each agent follows (ISTQB, Playwright, k6, AAA/DRY/SOLID, self-healing, acceptance criteria, Gherkin, test impact analysis...)
 │   ├── prompts/                       11 slash-command starters, one per agent
 │   └── workflows/
 │       └── qa-smart-ci.yml.example    inert by default — rename to .yml to activate, see "CI/CD integration"
+├── .claude/                           Claude Code version of the same pipeline — see "Using this with Claude Code"
+│   ├── agents/                        the same 11 agents, as Claude Code subagents
+│   ├── skills/                        the same 12 skills (format is cross-compatible as-is)
+│   └── commands/                      the same 11 slash commands, Claude Code syntax
 ├── scripts/
-│   └── select-tests.mjs               the deterministic test-selection logic the workflow calls
+│   └── select-tests.mjs               the deterministic test-selection logic both workflows call
 ├── docs/
 │   ├── requirements/
 │   │   ├── business/                  original requirements as received — DEMO-001 included
@@ -95,7 +99,7 @@ sdlc-qa-agents-crew/
 │       ├── scripts/                   runnable k6 scripts — demo-smoke.js included
 │       ├── scenarios/                 real load/stress/spike/soak scenario defs (empty until needed)
 │       └── results/                   k6 JSON output (git-ignored)
-├── optional-coordinator/              inactive fully-automated coordinator agent — see bottom section
+├── optional-coordinator/              inactive fully-automated coordinators (Copilot .agent.md + Claude Code .md) — see bottom section
 ├── playwright.config.ts
 ├── package.json
 ├── tsconfig.json
@@ -270,7 +274,36 @@ Every other agent in this repo is chat-invoked — a human clicks a handoff or t
 
 The selection script's logic **was** tested end to end against real throwaway git repos during this build — direct test-file changes, fixture changes (full-suite trigger), docs-only changes (no run), an unmapped app change with no globs configured (low-confidence → smoke fallback), and the first-commit edge case (no diff base → falls back to full suite rather than crashing). All four decision paths and the edge case produced the expected `mode`/exit code.
 
-What's **not** verified: actual execution inside GitHub Actions (this sandbox can't run a real workflow), and — deliberately — any headless/non-interactive invocation of a custom agent from within the CI job itself. GitHub's Copilot CLI docs confirm it reads custom agents from `.github/agents`, but at the time of this build I couldn't find documented flags for running one non-interactively from a script (only the interactive `/agent` command is documented). Rather than guess at a command that might not exist, the workflow only runs the deterministic script; use `/select-tests` in chat (or the CLI's interactive mode) for the review step. If a documented headless invocation exists by the time you're reading this, that's the natural next upgrade — swap a workflow step for it.
+What's **not** verified: actual execution inside GitHub Actions (this sandbox can't run a real workflow), and — deliberately — any headless/non-interactive invocation of a custom agent from within the CI job itself. GitHub's Copilot CLI docs confirm it reads custom agents from `.github/agents`, but at the time of this build I couldn't find documented flags for running one non-interactively from a script (only the interactive `/agent` command is documented). Rather than guess at a command that might not exist, the workflow only runs the deterministic script; use `/select-tests` in chat (or the CLI's interactive mode) for the review step. If a documented headless invocation exists by the time you're reading this, that's the natural next upgrade — swap a workflow step for it. **The Claude Code version below doesn't have this limitation** — Claude Code does have a documented headless mode, so its workflow wires the review step in for real.
+
+## Using this with Claude Code
+
+Everything above has a twin under `.claude/` — same 11 agents (as Claude Code subagents), same 12 skills, same slash commands, same docs/tests/performance folders underneath. Pick whichever tool a given project actually needs; nothing here requires using both. This section covers only what's different about the Claude Code copy.
+
+### What's structurally different, and why
+
+- **Agent files**: `.github/agents/*.agent.md` (Copilot custom agents) → `.claude/agents/*.md` (Claude Code subagents). Frontmatter changed from Copilot's `tools: ['search/codebase', 'execute/runInTerminal', ...]` + a two-model array to Claude Code's own tool names (`Read`, `Edit`, `Write`, `Grep`, `Glob`, `Bash`, `WebFetch`) and a single `model:` alias (`sonnet` for every agent except `test-ops`, which stays on the lighter `haiku` — it's a run-and-summarize job, not a judgment-heavy one, matching the original's intent of pairing it with a cheaper model).
+- **Prompt files**: `.github/prompts/*.prompt.md` (VS Code's `${input:name:placeholder}` fields, rendered as separate input boxes) → `.claude/commands/*.md` (Claude Code slash commands). There's no multi-field input UI in Claude Code, so each command instead opens with a fill-in-the-blanks template plus the same worked example the Copilot version has — type `/command-name`, edit the template in place, send. `$ARGUMENTS` is also wired in, so `/analyze-requirement <paste requirement inline>` works directly if you'd rather skip the template.
+- **Skills**: copied over essentially unchanged — Claude Code and Copilot's `SKILL.md` format (a `name:`/`description:` frontmatter block plus body) are already cross-compatible. Two tiny wording touch-ups: a Copilot tool id (`search/usages`) in `test-impact-analysis` became `Grep`, and the Playwright Healer setup command in `self-healing-tests` became `--loop=claude` instead of `--loop=vscode` (confirmed against Playwright's own docs — that flag generates planner/generator/healer subagents directly into `.claude/agents/`).
+- **Handoffs**: this is the one real behavioral difference, not just a syntax swap — see below.
+
+### Handoffs: "Next Step" pointers, not buttons
+
+Copilot custom agents render `handoffs:` as clickable buttons in the chat UI. Claude Code subagents have no equivalent UI element, so every `.claude/agents/*.md` file ends its Output Format with a **Next Step** section instead: plain text naming the exact `/command` to run next, conditioned on the outcome (e.g. QA Lead's Next Step branches by which lane got NEEDS REVISION). It's one extra step compared to clicking a button — you read the line and run the named command — but it keeps the same property the Copilot version has on purpose: a human reviews each artifact before the next stage runs, deliberately, not on autopilot.
+
+If you want the "fire and forget" version instead, see *Optional: fully automated variant* below — it's built for both tools.
+
+### Setup
+
+1. Copy this repo into your project (or use it as a template), open it with Claude Code.
+2. Claude Code auto-discovers `.claude/agents/`, `.claude/commands/`, and `.claude/skills/` on startup — no separate load/enable step like Copilot's Agent Customizations editor. Run `/agents` to confirm all 11 loaded, or just try `/review-requirement`.
+3. For the CI workflow: it ships as `.github/workflows/qa-smart-ci-claude.yml.example`, inert for the same reason the Copilot one is (see "CI/CD integration" → Setup). To activate: add an `ANTHROPIC_API_KEY` repo secret (Settings → Secrets and variables → Actions) — or run `claude` locally and use `/install-github-app` for GitHub-App-based auth instead — commit a `package-lock.json`, then drop the `.example` suffix and push.
+
+### The headless CI step, and what it actually does
+
+`qa-smart-ci-claude.yml.example` runs the same deterministic `scripts/select-tests.mjs` step as the Copilot workflow, but when it reports `mode: low-confidence`, a second step calls the official [`anthropics/claude-code-action`](https://github.com/anthropics/claude-code-action) with a prompt that explicitly delegates to the `ci-test-selector` subagent. That subagent reviews the diff the same way it would in an interactive `/select-tests` session, then overwrites `selection.json` with its decision (expanded selection, confirmed smoke fallback, or a flagged coverage gap) before the workflow's run-the-tests steps read the file back. This is the upgrade the Copilot section above flags as not yet possible there — Claude Code's headless mode (`claude -p`, or the action wrapping it) is documented and stable, where at the time of this build I couldn't find an equivalent for Copilot CLI custom agents.
+
+This part **wasn't** run against a real GitHub Actions job (same sandbox limitation noted in "What's verified and what isn't" above) — the action's inputs (`prompt`, `claude_args`, `anthropic_api_key`) are correct per its current README, but treat the first real CI run as the actual test.
 
 ## Traceability conventions
 
@@ -279,9 +312,21 @@ What's **not** verified: actual execution inside GitHub Actions (this sandbox ca
 - One file per requirement per stage folder, named `<ID>-<short-slug>.md` (e.g. `DEMO-001-get-started-link.md`, `DEMO-001-analysis.md`, `DEMO-001-test-cases.md`).
 - The ID carries all the way through: business requirement → analysis → test case → automation plan → the `test.step()` text and comments in the actual spec file → the k6 script's comments, if performance applies. If you can't trace a test back to an ID this way, that's a sign a stage got skipped.
 
+## What I fixed from your originals
+
+- **Skill files were misnamed/mislocated.** VS Code requires a skill to live at `.github/skills/<skill-name>/SKILL.md` — the filename must be exactly `SKILL.md`, and `name:` in the frontmatter must match the folder name. Your files (`test-analysysis-SKILLS.md`, `playwright-standards-SKILL.md`) were flat files with non-matching names, which fails to load silently — no error, the skill just never activates. Fixed by putting each under its own correctly-named folder.
+- **Duplicate file removed.** `playwright-standards-refeerence-fiftureSKILL.md` was byte-for-byte identical to `playwright-standards-SKILL.md` — dropped.
+- **Inconsistent `model:` values.** One agent had `model: gpt-4o`, others had `model: GPT-5.2 (copilot)`. The docs' own format is a qualified string like `"GPT-5.2 (copilot)"`, or an array to try models in priority order. I standardized on that pattern — swap the names for whatever's in your model picker.
+- **`playwright-tools/*` tools assume a custom MCP server** that isn't a stock part of VS Code or the official Playwright MCP. Every agent that needs to execute tests also lists `execute/runInTerminal` as a fallback (`npx playwright test`, `k6 run ...`) so the pipeline works before you build that MCP server, if ever.
+
 ## Optional: fully automated variant
 
-VS Code also supports a **coordinator + subagent** pattern where one orchestrator agent calls the others automatically via the `agent` tool, no manual handoff clicks. It's built and ready in [`optional-coordinator/qa-pipeline-coordinator.agent.md`](./optional-coordinator/qa-pipeline-coordinator.agent.md) — **not** copied into `.github/agents/` yet, so it won't show up or run until you move it there yourself for a demo. It fans out to all three developer lanes, routes UI selector/timing failures through Test Healer before Automation Test Developer, includes retry caps and escalation rules so it doesn't loop forever if a stage keeps failing, and refuses to auto-run a real (non-smoke) performance test without environment approval.
+Both tools also support a **coordinator + subagent** pattern where one orchestrator agent calls the others automatically, no manual handoff clicks or Next-Step commands. `optional-coordinator/` ships one file per tool, both **not** copied into the active agents folder yet, so neither shows up or runs until you move it there yourself for a demo:
+
+- Copilot: [`qa-pipeline-coordinator.agent.md`](./optional-coordinator/qa-pipeline-coordinator.agent.md) → copy into `.github/agents/`, calls the others via the `agent` tool.
+- Claude Code: [`qa-pipeline-coordinator.md`](./optional-coordinator/qa-pipeline-coordinator.md) → copy into `.claude/agents/`, calls the others via the `Agent` tool, restricted by an explicit allowlist (`Agent(requirements-reviewer, system-analyst, ...)`) so it can't spawn anything outside this pipeline.
+
+Both variants fan out to all three developer lanes, route UI selector/timing failures through Test Healer before Automation Test Developer, include the same retry caps and escalation rules so neither loops forever if a stage keeps failing, and refuse to auto-run a real (non-smoke) performance test without environment approval.
 
 ## A note on verification
 

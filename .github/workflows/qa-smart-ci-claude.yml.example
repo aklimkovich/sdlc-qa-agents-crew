@@ -1,0 +1,126 @@
+name: Smart QA CI (Claude)
+
+# Claude Code variant of qa-smart-ci.yml.example. Same deterministic,
+# diff-based test selection (scripts/select-tests.mjs) as the Copilot
+# workflow, PLUS a real headless review step: when the script reports
+# mode: low-confidence, this workflow calls the ci-test-selector
+# subagent (.claude/agents/ci-test-selector.md) via the official
+# anthropics/claude-code-action, instead of just falling back to the
+# smoke suite every time. See the README's "Using this with Claude Code"
+# section for why this exists and what the Copilot version can't do yet.
+#
+# Deliberately does NOT run performance (k6) tests here — those need
+# explicit environment approval per the Performance Test Engineer's
+# rules, so they stay a separate, manually or schedule-triggered
+# workflow, not something that fires on every push.
+#
+# Setup required before activating (see README):
+#   1. Add an ANTHROPIC_API_KEY repo secret (Settings > Secrets and
+#      variables > Actions), or run `claude` locally and use
+#      `/install-github-app` for GitHub-App-based auth instead.
+#   2. Drop the .example suffix from this filename.
+#   3. Commit a package-lock.json (npm install once, commit the lock file).
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  select-and-run:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history — the diff-based selection needs something to compare against
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Select tests based on the diff
+        id: selection
+        env:
+          DIFF_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          DIFF_HEAD: ${{ github.sha }}
+        run: |
+          node scripts/select-tests.mjs | tee selection.json
+          echo "mode=$(node -e "console.log(JSON.parse(require('fs').readFileSync('selection.json')).mode)")" >> "$GITHUB_OUTPUT"
+
+      - name: CI Test Selector review (low-confidence only)
+        if: steps.selection.outputs.mode == 'low-confidence'
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Use the ci-test-selector subagent (.claude/agents/ci-test-selector.md) to review
+            the test selection in selection.json for this diff — it currently reports
+            mode: low-confidence, meaning scripts/select-tests.mjs couldn't confidently
+            map the changed files and fell back to the smoke suite.
+
+            Follow that subagent's process: check what the changed files actually import
+            or depend on, cross-reference docs/requirements/analysis/ and
+            docs/test-design/test-cases/, and decide whether to expand the selection,
+            confirm the smoke-only fallback, or flag a coverage gap.
+
+            If you expand or confirm the selection, overwrite selection.json in place with
+            your final decision, in this exact schema:
+            {"changedFiles": [...], "mode": "full" | "selected" | "low-confidence" | "none", "reason": "...", "files": [...]}
+            If you only confirm the existing fallback, leave selection.json unchanged.
+            Report any coverage gap you find in your final message, but still write a valid
+            selection.json either way — a workflow step after you runs off that file.
+          claude_args: "--allowed-tools Read,Grep,Glob,Edit,Bash"
+
+      - name: Finalize selection (post-review)
+        id: final
+        run: |
+          echo "mode=$(node -e "console.log(JSON.parse(require('fs').readFileSync('selection.json')).mode)")" >> "$GITHUB_OUTPUT"
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+        # Chromium only, to keep CI fast — add firefox/webkit back here for
+        # release branches or a nightly full-browser-matrix run if you want one.
+
+      - name: Run full suite
+        if: steps.final.outputs.mode == 'full'
+        run: npx playwright test
+
+      - name: Run smoke suite (still low-confidence after review)
+        if: steps.final.outputs.mode == 'low-confidence'
+        run: npx playwright test --grep @smoke
+
+      - name: Run selected tests
+        if: steps.final.outputs.mode == 'selected'
+        run: |
+          FILES=$(node -e "console.log(JSON.parse(require('fs').readFileSync('selection.json')).files.join(' '))")
+          npx playwright test $FILES
+
+      - name: No tests needed
+        if: steps.final.outputs.mode == 'none'
+        run: echo "No test-relevant files changed — skipping the run."
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+
+      - name: Upload selection rationale
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-selection
+          path: selection.json
+          retention-days: 14
