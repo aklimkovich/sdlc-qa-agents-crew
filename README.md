@@ -1,6 +1,6 @@
 # SDLC QA Agents Crew — Boilerplate Repository
 
-A reusable repo template for test engineering with GitHub Copilot in VS Code. It pairs an 11-agent pipeline (`.github/agents`) with the folders each stage of that pipeline actually reads from and writes to, so a feature's full paper trail — original ask, analysis, test design, automation plan, implemented tests, review, run history — lives in one versioned place instead of scattered across tickets, docs, and someone's local branch. A GitHub Actions workflow (`.github/workflows/qa-smart-ci.yml`) runs automatically on every push, picking which tests to run based on what actually changed instead of always running everything.
+A reusable repo template for test engineering with GitHub Copilot in VS Code. It pairs an 11-agent pipeline (`.github/agents`) with the folders each stage of that pipeline actually reads from and writes to, so a feature's full paper trail — original ask, analysis, test design, automation plan, implemented tests, review, run history — lives in one versioned place instead of scattered across tickets, docs, and someone's local branch. A GitHub Actions workflow (`.github/workflows/qa-smart-ci.yml.example` — inert until you drop the `.example` suffix, see "CI/CD integration") runs automatically on every push once activated, picking which tests to run based on what actually changed instead of always running everything.
 
 Verified against the current official docs: [Custom agents](https://code.visualstudio.com/docs/agent-customization/custom-agents), [Agent Skills](https://code.visualstudio.com/docs/agent-customization/agent-skills), [Prompt files](https://code.visualstudio.com/docs/agent-customization/prompt-files), [Subagents](https://code.visualstudio.com/docs/agents/subagents).
 
@@ -74,7 +74,7 @@ sdlc-qa-agents-crew/
 │   ├── skills/                        12 skills — standards each agent follows (ISTQB, Playwright, k6, AAA/DRY/SOLID, self-healing, acceptance criteria, Gherkin, test impact analysis...)
 │   ├── prompts/                       11 slash-command starters, one per agent
 │   └── workflows/
-│       └── qa-smart-ci.yml            runs on every push — diff-based test selection, see "CI/CD integration"
+│       └── qa-smart-ci.yml.example    inert by default — rename to .yml to activate, see "CI/CD integration"
 ├── scripts/
 │   └── select-tests.mjs               the deterministic test-selection logic the workflow calls
 ├── docs/
@@ -250,7 +250,7 @@ Don't write one until a requirement actually has a measurable NFR (response time
 
 ## CI/CD integration
 
-Every other agent in this repo is chat-invoked — a human clicks a handoff or types a slash command. This one is different on purpose: it's triggered automatically by `.github/workflows/qa-smart-ci.yml` on every push and pull request, which is a different execution model from an interactive VS Code chat session, so it's built differently too.
+Every other agent in this repo is chat-invoked — a human clicks a handoff or types a slash command. This one is different on purpose: once activated, it's triggered automatically by `.github/workflows/qa-smart-ci.yml` on every push and pull request, which is a different execution model from an interactive VS Code chat session, so it's built differently too.
 
 **The design, and why it's split this way:**
 
@@ -261,9 +261,10 @@ Every other agent in this repo is chat-invoked — a human clicks a handoff or t
 
 ### Setup
 
-1. The workflow is already in `.github/workflows/qa-smart-ci.yml` — it activates as soon as this repo (or its `.github` folder) is pushed to GitHub, no extra setup required for the deterministic part.
+1. The workflow ships as `.github/workflows/qa-smart-ci.yml.example` — deliberately inert. GitHub Actions only auto-discovers `*.yml`/`*.yaml` files directly under `.github/workflows/`, so this `.example` suffix means it can never trigger on this boilerplate repo itself, no matter how many branches or PRs you push here. **To activate it on a real project**, drop the `.example` suffix (`git mv .github/workflows/qa-smart-ci.yml.example .github/workflows/qa-smart-ci.yml`) and push — no other setup required for the deterministic part.
 2. **Before relying on it for a real project**, open `scripts/select-tests.mjs` and fill in `APP_SOURCE_GLOBS` (currently empty) with your application's source paths. Out of the box, this boilerplate's own tests target the public Playwright docs site, not application code in this repo, so there's no real "app changed" signal for the script to react to yet — see the comment block at the top of the script.
 3. Tests that should always run as the safety net get the `@smoke` tag (the shipped example, `TC-DEMO-001-01`, already has one) — see `npm run test:smoke`.
+4. `actions/setup-node@v4`'s `cache: npm` step requires a committed `package-lock.json` (run `npm install` once and commit the lock file before activating).
 
 ### What's verified and what isn't
 
